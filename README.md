@@ -39,9 +39,10 @@ The prior project `hasktri/DontNameYourBabyIs` uses GitHub Actions to build and 
 ## Behavior notes
 
 - The API calculates prices from the menu snapshot by default; it also stores the member-entered bowl total when one is supplied.
+- Member-entered bowl totals start at 30,000 VND and must increase in 5,000 VND steps. Older saved totals are rounded to the nearest valid amount when read.
 - Each successful anonymous order returns a private edit token stored in that member's browser local storage. Public session responses omit tokens. Members can edit while a session is open; the admin can edit/delete and mark paid after closure.
 - `/admin` is public by design in V1, as requested. Put the app behind a trusted private network or add authentication before exposing admin access to the public internet.
-- SMS output is a compact provisional ASCII format. Update it after the exact reference template is supplied.
+- SMS output is plain ASCII text in a compact provisional format. Update its layout after the exact reference template is supplied.
 - Data loads when the page opens and refreshes after actions; there is no timed polling.
 
 ## API overview
