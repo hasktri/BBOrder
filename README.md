@@ -1,2 +1,49 @@
-# BBOrder
-BBOrder group food ordering app: React frontend, ASP.NET Core API, JSON file storage, and Render deployment configuration.
+# Bun Bo Friday
+
+A small bilingual order page for a 10–20 person Friday lunch. Vietnamese is the default. Members do not register; the administrator opens `/admin` directly in V1.
+
+## Stack
+
+- React + TypeScript + Vite (`frontend/`)
+- ASP.NET Core minimal API (`backend/BunBoFriday.Api/`)
+- JSON files only. `menu.json` is the initial catalog; runtime data lives under `backend/BunBoFriday.Api/data/`.
+
+## Run locally
+
+Requires .NET 9 SDK and Node.js 20+.
+
+1. Start the API with `dotnet run --project backend/BunBoFriday.Api` or press Run in Visual Studio. The API status page is `http://localhost:52725/`; API requests are also available on port `5077`.
+2. In a second terminal, run `cd frontend`, `npm ci` once, then `npm start`.
+3. Open the React page shown in the terminal, usually `http://localhost:5173/`. It connects to the API on port `5077`.
+4. Create a session by opening `/admin` directly, then click **Mở phiên** to accept orders. Share the root frontend URL with members.
+
+## Build
+
+```sh
+dotnet build BBOrder.sln
+cd frontend
+npm ci
+npm run build
+```
+
+`render.yaml` defines the Render API service. It uses the root `Dockerfile`, mounts a 1 GB persistent disk at `/app/data`, and allows requests from the GitHub Pages origin. The React frontend is deployed separately to GitHub Pages.
+
+## Deployment and data persistence
+
+The API writes to `backend/BunBoFriday.Api/data/`: `menu.json` is the current configurable menu, and `sessions/{id}.json` holds each session with its menu snapshot, orders, totals and payment flags. Previous JSON versions are copied into `data/backups/` on replacement. Writes are serialized within the process and use a temporary file followed by atomic replacement.
+
+Deploy the API container on Render with the Blueprint. Its **persistent writable disk** is mounted at `/app/data`; without it orders and payment records disappear on restart. Use one API instance because the file lock coordinates writes within one process, not across replicas. Set the repository Actions variable `API_BASE_URL` to the Render API URL before publishing the frontend.
+
+The prior project `hasktri/DontNameYourBabyIs` uses GitHub Actions to build and deploy its frontend to GitHub Pages (`.github/workflows/deploy-frontend.yml`). Bun Bo Friday follows that frontend workflow pattern while Render hosts the API and persistent JSON files.
+
+## Behavior notes
+
+- The API calculates prices from the menu snapshot by default; it also stores the member-entered bowl total when one is supplied.
+- Each successful anonymous order returns a private edit token stored in that member's browser local storage. Public session responses omit tokens. Members can edit while a session is open; the admin can edit/delete and mark paid after closure.
+- `/admin` is public by design in V1, as requested. Put the app behind a trusted private network or add authentication before exposing admin access to the public internet.
+- SMS output is a compact provisional ASCII format. Update it after the exact reference template is supplied.
+- Data loads when the page opens and refreshes after actions; there is no timed polling.
+
+## API overview
+
+`GET /api/menu`, `PUT /api/menu`, `GET /api/sessions`, `GET /api/sessions/current`, `POST /api/sessions`, `POST /api/sessions/{id}/open|close`, `GET /api/sessions/{id}`, `POST /api/sessions/{id}/orders`, `PUT /api/orders/{id}`, `DELETE /api/orders/{id}`, and `GET /api/sessions/{id}/sms`.

@@ -1,0 +1,19 @@
+{
+  "noodlePrice": 30000,
+  "noodles": [
+    { "id": "bun-to", "nameVi": "Bún to", "nameEn": "Large noodles", "price": 0 },
+    { "id": "bun-nho", "nameVi": "Bún nhỏ", "nameEn": "Small noodles", "price": 0 },
+    { "id": "mi-1", "nameVi": "Mì 1 gói", "nameEn": "1 pack noodles", "price": 0 },
+    { "id": "mi-15", "nameVi": "Mì 1,5 gói", "nameEn": "1.5 pack noodles", "price": 0 },
+    { "id": "mi-2", "nameVi": "Mì 2 gói", "nameEn": "2 packs noodles", "price": 0 }
+  ],
+  "toppings": [
+    { "id": "tai", "nameVi": "Tái", "nameEn": "Rare beef", "price": 5000 },
+    { "id": "nam", "nameVi": "Nạm", "nameEn": "Brisket", "price": 5000 },
+    { "id": "gan", "nameVi": "Gân", "nameEn": "Tendon", "price": 5000 },
+    { "id": "cha-bo", "nameVi": "Chả bò", "nameEn": "Beef sausage", "price": 5000 },
+    { "id": "cha-cua", "nameVi": "Chả cua", "nameEn": "Crab cake", "price": 5000 },
+    { "id": "gio-nac", "nameVi": "Giò nạc", "nameEn": "Lean pork roll", "price": 10000 },
+    { "id": "gio-gan", "nameVi": "Giò gân", "nameEn": "Tendon pork roll", "price": 10000 }
+  ]
+}

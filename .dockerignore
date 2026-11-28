@@ -1,0 +1,7 @@
+.git
+.vs
+**/node_modules
+**/dist
+**/bin
+**/obj
+backend/BunBoFriday.Api/data

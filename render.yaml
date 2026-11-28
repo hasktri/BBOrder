@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: bun-bo-friday-api-hasktri
+    runtime: docker
+    plan: 0.5c-512mb
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    disk:
+      name: bun-bo-friday-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://hasktri.github.io
