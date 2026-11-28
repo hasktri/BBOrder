@@ -26,15 +26,15 @@ npm ci
 npm run build
 ```
 
-`render.yaml` defines the Render API service. It uses the root `Dockerfile`, mounts a 1 GB persistent disk at `/app/data`, and allows requests from the GitHub Pages origin. The React frontend is deployed separately to GitHub Pages.
+`render.yaml` defines the free Render API service. It uses the root `Dockerfile`, runs in Singapore, and allows requests from the GitHub Pages origin. The React frontend is deployed separately to GitHub Pages at `https://hasktri.github.io/BBOrder/`.
 
 ## Deployment and data persistence
 
-The API writes to `backend/BunBoFriday.Api/data/`: `menu.json` is the current configurable menu, and `sessions/{id}.json` holds each session with its menu snapshot, orders, totals and payment flags. Previous JSON versions are copied into `data/backups/` on replacement. Writes are serialized within the process and use a temporary file followed by atomic replacement.
+The API writes to `/app/data` on Render (`backend/BunBoFriday.Api/data/` locally): `menu.json` is the current configurable menu, and `sessions/{id}.json` holds each session with its menu snapshot, orders, totals and payment flags. Previous JSON versions are copied into `data/backups/` on replacement. Writes are serialized within the process and use a temporary file followed by atomic replacement.
 
-Deploy the API container on Render with the Blueprint. Its **persistent writable disk** is mounted at `/app/data`; without it orders and payment records disappear on restart. Use one API instance because the file lock coordinates writes within one process, not across replicas. Set the repository Actions variable `API_BASE_URL` to the Render API URL before publishing the frontend.
+The free Render instance can spin down when idle, so the first request after inactivity can take around 50 seconds. Free instances do not support persistent disks: JSON data, including orders and menu edits, can be lost when the service restarts or is redeployed. Export or record important orders separately. Use one API instance because the file lock coordinates writes within one process, not across replicas. The GitHub Pages workflow builds the frontend against `https://bun-bo-friday-api.onrender.com` and deploys it when changes are pushed to `main`.
 
-The prior project `hasktri/DontNameYourBabyIs` uses GitHub Actions to build and deploy its frontend to GitHub Pages (`.github/workflows/deploy-frontend.yml`). Bun Bo Friday follows that frontend workflow pattern while Render hosts the API and persistent JSON files.
+The prior project `hasktri/DontNameYourBabyIs` uses GitHub Actions to build and deploy its frontend to GitHub Pages (`.github/workflows/deploy-frontend.yml`). Bun Bo Friday follows that frontend workflow pattern while Render hosts the API and JSON files on its free, ephemeral filesystem.
 
 ## Behavior notes
 
