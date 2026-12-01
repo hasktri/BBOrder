@@ -15,7 +15,7 @@ Requires .NET 9 SDK and Node.js 20+.
 1. Start the API with `dotnet run --project backend/BunBoFriday.Api` or press Run in Visual Studio. The API status page is `http://localhost:52725/`; API requests are also available on port `5077`.
 2. In a second terminal, run `cd frontend`, `npm ci` once, then `npm start`.
 3. Open the React page shown in the terminal, usually `http://localhost:5173/`. It connects to the API on port `5077`.
-4. Create a session by opening `/admin` directly, then click **Mở phiên** to accept orders. Share the root frontend URL with members.
+4. Create a session by opening `/admin` directly, then click **Mở phiên** to accept orders. Share the root frontend URL with members. Sessions have no automatic closing time; ordering stays open until the admin closes the session.
 
 ## Build
 
@@ -43,8 +43,11 @@ The prior project `hasktri/DontNameYourBabyIs` uses GitHub Actions to build and 
 - Each successful anonymous order returns a private edit token stored in that member's browser local storage. Public session responses omit tokens. Members can edit while a session is open; the admin can edit/delete and mark paid after closure.
 - `/admin` is public by design in V1, as requested. Put the app behind a trusted private network or add authentication before exposing admin access to the public internet.
 - SMS output is plain ASCII text in a compact provisional format. Update its layout after the exact reference template is supplied.
-- Data loads when the page opens and refreshes after actions; there is no timed polling.
+- Data loads when the page opens, refreshes after actions, and rechecks when a member returns to the tab; there is no timed polling.
 
 ## API overview
 
 `GET /api/menu`, `PUT /api/menu`, `GET /api/sessions`, `GET /api/sessions/current`, `POST /api/sessions`, `POST /api/sessions/{id}/open|close`, `GET /api/sessions/{id}`, `POST /api/sessions/{id}/orders`, `PUT /api/orders/{id}`, `DELETE /api/orders/{id}`, and `GET /api/sessions/{id}/sms`.
+
+
+

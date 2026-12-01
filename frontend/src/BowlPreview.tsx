@@ -15,7 +15,7 @@ export default function BowlPreview({ noodleId, toppingIds, reactionKey }: Props
 
   return <section className="bowl-preview" aria-label="Bowl preview">
     <img src={`${import.meta.env.BASE_URL}bowl-broth-base.jpg`} alt="A bowl of bun bo broth" />
-    <img className="chest-pulse" src={`${import.meta.env.BASE_URL}effects/chest-pulse.png`} alt="" aria-hidden="true" />
+    <img className={reactionKey>0?"chest-pulse chest-pulse-active":"chest-pulse"} key={reactionKey} src={`${import.meta.env.BASE_URL}effects/chest-pulse.png`} alt="" aria-hidden="true" />
     <svg viewBox="0 0 1376 768" role="img" aria-label="Your selected noodles and toppings in the bowl" preserveAspectRatio="none">
       <defs>
         <clipPath id="broth-area"><path d="M426 570 C430 501 528 453 686 450 C843 453 947 504 952 570 C956 650 860 734 688 775 C519 739 418 651 426 570Z" /></clipPath>
@@ -42,6 +42,8 @@ export default function BowlPreview({ noodleId, toppingIds, reactionKey }: Props
     </svg>
   </section>;
 }
+
+
 
 
 
