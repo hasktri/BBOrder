@@ -15,18 +15,19 @@ export default function BowlPreview({ noodleId, toppingIds, reactionKey }: Props
 
   return <section className="bowl-preview" aria-label="Bowl preview">
     <img src={`${import.meta.env.BASE_URL}bowl-broth-base.jpg`} alt="A bowl of bun bo broth" />
+    <img className="chest-pulse" src={`${import.meta.env.BASE_URL}effects/chest-pulse.png`} alt="" aria-hidden="true" />
     <svg viewBox="0 0 1376 768" role="img" aria-label="Your selected noodles and toppings in the bowl" preserveAspectRatio="none">
       <defs>
         <clipPath id="broth-area"><path d="M426 570 C430 501 528 453 686 450 C843 453 947 504 952 570 C956 650 860 734 688 775 C519 739 418 651 426 570Z" /></clipPath>
       </defs>
       <g clipPath="url(#broth-area)">
-        <image href={`${import.meta.env.BASE_URL}noodles/${noodleAsset}.png`} x="448" y="430" width="492" height="355" preserveAspectRatio="none" />
+        <image href={`${import.meta.env.BASE_URL}noodles/${noodleAsset}.png`} x="464" y="442" width="460" height="331" preserveAspectRatio="none" />
         {toppingIds.map(id => {
           const item = toppingAssets[id];
           if (!item) return null;
           // Keep the requested large art for a few toppings, then shrink it slightly
           // as the bowl fills so every selected ingredient stays distinct.
-          const scale = Math.max(1.5, 2.5 - Math.max(0, toppingIds.length - 3) * 0.3);
+          const scale = 2.5;
           const width = item.width * scale;
           const height = item.height * scale;
           return <image key={id} href={`${import.meta.env.BASE_URL}toppings/${id}.png`} x={item.x - (width-item.width)/2} y={item.y - (height-item.height)/2} width={width} height={height} preserveAspectRatio="xMidYMid meet" />;
@@ -41,6 +42,8 @@ export default function BowlPreview({ noodleId, toppingIds, reactionKey }: Props
     </svg>
   </section>;
 }
+
+
 
 
 
