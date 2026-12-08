@@ -339,19 +339,31 @@ sealed class DatabaseStore(NpgsqlDataSource dataSource)
     {
         var session = await SessionAsync(id);
         if (session is null) return null;
-        var rows = new List<string> { $"BUN BO FRIDAY - {Ascii(session.Name)}", "=".PadRight(34, '=') };
-        foreach (var group in session.Orders.GroupBy(order => order.NoodleId + "|" + string.Join(',', order.ToppingIds.OrderBy(value => value)) + "|" + order.Total))
+        var divider = "=".PadRight(34, '=');
+        var rows = new List<string> { $"BUN BO FRIDAY - {Ascii(session.Name)}", divider };
+        foreach (var group in session.Orders.GroupBy(order => order.NoodleId))
+        {
+            var noodle = session.MenuSnapshot.Noodles.FirstOrDefault(item => item.Id == group.Key);
+            if (noodle is not null) rows.Add($"{group.Count()} {Ascii(noodle.NameVi)}");
+        }
+
+        if (session.Orders.Count > 0) rows.Add("");
+        foreach (var group in session.Orders.GroupBy(order => string.Join(',', order.ToppingIds.OrderBy(value => value, StringComparer.Ordinal)) + "|" + order.Total))
         {
             var order = group.First();
-            var noodle = session.MenuSnapshot.Noodles.First(item => item.Id == order.NoodleId);
             var toppings = string.Join(", ", session.MenuSnapshot.Toppings.Where(item => order.ToppingIds.Contains(item.Id)).Select(item => Ascii(item.NameVi)));
-            rows.Add($"{group.Count()}x {Ascii(noodle.NameVi)}{(toppings.Length > 0 ? " + " + toppings : "")} @ {order.Total.ToString("N0", CultureInfo.InvariantCulture)} VND");
-            foreach (var person in group.Where(item => item.Note.Length > 0)) rows.Add($"  {Ascii(person.Name)}: {Ascii(person.Note)}");
+            rows.Add($"{group.Count()} {(!string.IsNullOrEmpty(toppings) ? toppings : "Khong them")} ({SmsAmount(order.Total)})");
+            foreach (var person in group.Where(item => !string.IsNullOrWhiteSpace(item.Note))) rows.Add($"  {Ascii(person.Name)}: {Ascii(person.Note)}");
         }
-        rows.Add("=".PadRight(34, '='));
-        rows.Add($"TOTAL: {session.Orders.Sum(order => order.Total).ToString("N0", CultureInfo.InvariantCulture)} VND");
+
+        rows.Add(divider);
+        rows.Add(SmsAmount(session.Orders.Sum(order => order.Total)));
         return string.Join("\r\n", rows);
     }
+
+    static string SmsAmount(int amount) => amount % 1000 == 0
+        ? $"{amount / 1000}k"
+        : amount.ToString("N0", CultureInfo.InvariantCulture) + " VND";
 
     static Session ReadSessionHeader(NpgsqlDataReader reader) => new(reader.GetString(0), reader.GetString(1), DateTime.Parse(reader.GetString(2), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind), Convert.ToInt64(reader.GetValue(3), CultureInfo.InvariantCulture) != 0, FromJson<Menu>(reader.GetString(4)), []);
 

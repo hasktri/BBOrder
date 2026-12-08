@@ -17,4 +17,5 @@
 
 
 
-.price-adjustments{grid-area:extras}.price-adjustments .section-label{margin-top:5px}.price-adjustment-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.price-adjustment{min-height:38px;padding:7px 9px;display:flex;align-items:center;gap:8px;border:1px solid #e9e5dc;border-radius:3px;background:transparent;text-align:left;font-size:11px;color:#505148}.price-adjustment.selected{border-color:#bf654e;background:#fcf6ef}.preview-controls{display:flex;justify-content:flex-end;margin-bottom:9px}.order-value-wrap input{cursor:default}.order-value-wrap input:focus{outline:none}
+.price-adjustments{grid-area:extras}.price-adjustments .section-label{margin-top:5px}.price-adjustment-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.price-adjustment{min-height:38px;padding:7px 9px;display:flex;align-items:center;gap:8px;border:1px solid #e9e5dc;border-radius:3px;background:transparent;text-align:left;font-size:11px;color:#505148}.price-adjustment.selected{border-color:#bf654e;background:#fcf6ef}.preview-controls{display:flex;margin-bottom:9px}.preview-controls .btn{width:100%;justify-content:center}.order-value-wrap input{cursor:default}.order-value-wrap input:focus{outline:none}
+
