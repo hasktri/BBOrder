@@ -12,15 +12,8 @@ const toppingAssets: Record<string, { x: number; y: number; width: number; heigh
 
 export default function BowlPreview({ noodleId, toppingIds, reactionKey, totalPrice }: Props) {
   const noodleAsset = noodleId === 'bun-to' ? 'bun-to' : noodleId === 'bun-nho' ? 'bun-nho' : 'mi';
-  const outfitAsset = totalPrice <= 30000
-    ? 'outfits/long-sleeve.jpg'
-    : totalPrice <= 35000
-      ? 'outfits/short-sleeve.jpg'
-      : totalPrice <= 40000
-        ? 'outfits/tank-top.jpg'
-        : totalPrice <= 45000
-          ? 'bowl-broth-base.jpg'
-          : `outfits/${Math.min(75, Math.max(50, Math.floor(totalPrice / 5000) * 5))}.jpg`;
+  const outfitPrice = Math.min(65000, Math.max(30000, Math.floor(totalPrice / 5000) * 5000));
+  const outfitAsset = 'outfits/' + outfitPrice + '.png';
 
   return <section className="bowl-preview" aria-label="Bowl preview">
     <img src={`${import.meta.env.BASE_URL}${outfitAsset}`} alt="A bowl of bun bo broth" />
@@ -50,6 +43,7 @@ export default function BowlPreview({ noodleId, toppingIds, reactionKey, totalPr
     </svg>
   </section>;
 }
+
 
 
 
