@@ -6,13 +6,13 @@ A small bilingual order page for a 10–20 person Friday lunch. Vietnamese is th
 
 - React + TypeScript + Vite (`frontend/`)
 - ASP.NET Core minimal API (`backend/BunBoFriday.Api/`)
-- JSON files only. `menu.json` is the initial catalog; runtime data lives under `backend/BunBoFriday.Api/data/`.
+- Layerbase Cloud SQLite accessed through its PostgreSQL-compatible wire endpoint. The API uses Npgsql; `menu.json` seeds the current menu the first time the database is initialized.
 
 ## Run locally
 
-Requires .NET 9 SDK and Node.js 20+.
+Requires .NET 9 SDK and Node.js 20+. The API requires `DATABASE_URL`.
 
-1. Start the API with `dotnet run --project backend/BunBoFriday.Api` or press Run in Visual Studio. The API status page is `http://localhost:52725/`; API requests are also available on port `5077`.
+1. Set `DATABASE_URL` in the API process environment to the Layerbase SQLite connection URL, then start the API with `dotnet run --project backend/BunBoFriday.Api` or press Run in Visual Studio. Keep the value out of source control. The API status page is `http://localhost:52725/`; API requests are also available on port `5077`.
 2. In a second terminal, run `cd frontend`, `npm ci` once, then `npm start`.
 3. Open the React page shown in the terminal, usually `http://localhost:5173/`. It connects to the API on port `5077`.
 4. Create a session by opening `/admin` directly, then click **Mở phiên** to accept orders. Share the root frontend URL with members. Sessions have no automatic closing time; ordering stays open until the admin closes the session.
@@ -28,13 +28,13 @@ npm run build
 
 `render.yaml` defines the free Render API service. It uses the root `Dockerfile`, runs in Singapore, and allows requests from the GitHub Pages origin. The React frontend is deployed separately to GitHub Pages at `https://hasktri.github.io/BBOrder/`.
 
-## Deployment and data persistence
+## Database and deployment
 
-The API writes to `/app/data` on Render (`backend/BunBoFriday.Api/data/` locally): `menu.json` is the current configurable menu, and `sessions/{id}.json` holds each session with its menu snapshot, orders, totals and payment flags. Previous JSON versions are copied into `data/backups/` on replacement. Writes are serialized within the process and use a temporary file followed by atomic replacement.
+The API creates three namespaced tables on startup: `bbf_current_menu` stores the editable menu, `bbf_sessions` stores each session and its immutable menu snapshot, and `bbf_orders` stores bowl choices, notes, totals, private edit tokens and paid status. Orders reference their session; an index enforces at most one open session. Session and order writes use SQL transactions. Startup checks the SQLite catalog before creating tables and indexes, so restarts are safe. Existing generic tables in the Layerbase database are left untouched. Session history is read from these database tables and does not depend on Render's local filesystem.
 
-**Render Free does not provide persistent disks.** Its filesystem is ephemeral: session history, menu edits, and the automatic backups can disappear when the service spins down after inactivity, restarts, or redeploys. This matches the observed empty history in the live admin page; the application is writing to `/app/data/sessions`, but that path is not durable on the current plan. A persistent disk mounted at `/app/data` is required to retain JSON data across service restarts; that requires a Render plan which supports disks. The free instance also spins down when idle, so its first request after inactivity can take around one minute. Use one API instance because the file lock coordinates writes within one process, not across replicas. The GitHub Pages workflow builds the frontend against `https://bun-bo-friday-api.onrender.com` and deploys it when changes are pushed to `main`.
+The supplied Layerbase connection URL is for **SQLite exposed through a PostgreSQL-compatible wire endpoint**, not a native PostgreSQL server. The API configures Npgsql for that endpoint and uses SQLite-compatible SQL. Keep `DATABASE_URL` in the Render service environment, never in the repository. `render.yaml` declares it as a secret environment value (`sync: false`), so add it in the Render dashboard under the API service's Environment settings. A Layerbase Free database can sleep when idle and wake on connection; its data remains in the managed database while the Render API itself can still spin down. The first Render request after inactivity may take around one minute. The GitHub Pages workflow builds the frontend against `https://bun-bo-friday-api.onrender.com` and deploys it when changes are pushed to `main`.
 
-The prior project `hasktri/DontNameYourBabyIs` uses GitHub Actions to build and deploy its frontend to GitHub Pages (`.github/workflows/deploy-frontend.yml`). Bun Bo Friday follows that frontend workflow pattern while Render hosts the API and JSON files on its free, ephemeral filesystem.
+The prior project `hasktri/DontNameYourBabyIs` uses GitHub Actions to build and deploy its frontend to GitHub Pages (`.github/workflows/deploy-frontend.yml`). Bun Bo Friday follows that frontend workflow pattern while Render hosts the API and Layerbase stores application data.
 
 ## Behavior notes
 
@@ -49,5 +49,6 @@ The prior project `hasktri/DontNameYourBabyIs` uses GitHub Actions to build and 
 ## API overview
 
 `GET /api/menu`, `PUT /api/menu`, `GET /api/sessions`, `GET /api/sessions/current`, `POST /api/sessions`, `POST /api/sessions/{id}/open|close`, `GET /api/sessions/{id}`, `POST /api/sessions/{id}/orders`, `PUT /api/orders/{id}`, `DELETE /api/orders/{id}`, and `GET /api/sessions/{id}/sms`.
+
 
 

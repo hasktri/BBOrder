@@ -11,3 +11,6 @@ services:
     envVars:
       - key: CORS_ALLOWED_ORIGINS
         value: https://hasktri.github.io
+      - key: DATABASE_URL
+        sync: false
+
