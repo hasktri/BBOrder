@@ -1,5 +1,5 @@
 {
-  "noodlePrice": 30000,
+  "noodlePrice": 35000,
   "noodles": [
     { "id": "bun-to", "nameVi": "Bún to", "nameEn": "Large noodles", "price": 0 },
     { "id": "bun-nho", "nameVi": "Bún nhỏ", "nameEn": "Small noodles", "price": 0 },
@@ -17,3 +17,4 @@
     { "id": "gio-gan", "nameVi": "Giò gân", "nameEn": "Tendon pork roll", "price": 10000 }
   ]
 }
+

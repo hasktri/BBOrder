@@ -1,0 +1,79 @@
+{
+  "noodlePrice": 35000,
+  "noodles": [
+    {
+      "id": "bun-to",
+      "nameVi": "B\u00FAn to",
+      "nameEn": "Large noodles",
+      "price": 0
+    },
+    {
+      "id": "bun-nho",
+      "nameVi": "B\u00FAn nh\u1ECF",
+      "nameEn": "Small noodles",
+      "price": 0
+    },
+    {
+      "id": "mi-1",
+      "nameVi": "M\u00EC 1 g\u00F3i",
+      "nameEn": "1 pack noodles",
+      "price": 0
+    },
+    {
+      "id": "mi-15",
+      "nameVi": "M\u00EC 1,5 g\u00F3i",
+      "nameEn": "1.5 pack noodles",
+      "price": 0
+    },
+    {
+      "id": "mi-2",
+      "nameVi": "M\u00EC 2 g\u00F3i",
+      "nameEn": "2 packs noodles",
+      "price": 0
+    }
+  ],
+  "toppings": [
+    {
+      "id": "tai",
+      "nameVi": "T\u00E1i",
+      "nameEn": "Rare beef",
+      "price": 5000
+    },
+    {
+      "id": "nam",
+      "nameVi": "N\u1EA1m",
+      "nameEn": "Brisket",
+      "price": 5000
+    },
+    {
+      "id": "gan",
+      "nameVi": "G\u00E2n",
+      "nameEn": "Tendon",
+      "price": 5000
+    },
+    {
+      "id": "cha-bo",
+      "nameVi": "Ch\u1EA3 b\u00F2",
+      "nameEn": "Beef sausage",
+      "price": 5000
+    },
+    {
+      "id": "cha-cua",
+      "nameVi": "Ch\u1EA3 cua",
+      "nameEn": "Crab cake",
+      "price": 5000
+    },
+    {
+      "id": "gio-nac",
+      "nameVi": "Gi\u00F2 n\u1EA1c",
+      "nameEn": "Lean pork roll",
+      "price": 10000
+    },
+    {
+      "id": "gio-gan",
+      "nameVi": "Gi\u00F2 g\u00E2n",
+      "nameEn": "Tendon pork roll",
+      "price": 10000
+    }
+  ]
+}

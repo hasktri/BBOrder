@@ -26,7 +26,7 @@ builder.Services.AddSingleton<DatabaseStore>();
 var app = builder.Build();
 app.UseCors();
 
-var defaultMenu = new Menu(30000,
+var defaultMenu = new Menu(35000,
     [new("bun-to", "Bún to", "Large noodles", 0), new("bun-nho", "Bún nhỏ", "Small noodles", 0), new("mi-1", "Mì 1 gói", "1 pack noodles", 0), new("mi-15", "Mì 1,5 gói", "1.5 pack noodles", 0), new("mi-2", "Mì 2 gói", "2 packs noodles", 0)],
     [new("tai", "Tái", "Rare beef", 5000), new("nam", "Nạm", "Brisket", 5000), new("gan", "Gân", "Tendon", 5000), new("cha-bo", "Chả bò", "Beef sausage", 5000), new("cha-cua", "Chả cua", "Crab cake", 5000), new("gio-nac", "Giò nạc", "Lean pork roll", 10000), new("gio-gan", "Giò gân", "Tendon pork roll", 10000)]);
 var seedJson = new JsonSerializerOptions(JsonSerializerDefaults.Web);
@@ -75,9 +75,9 @@ app.Run();
 
 record Item(string Id, string NameVi, string NameEn, int Price);
 record Menu(int NoodlePrice, List<Item> Noodles, List<Item> Toppings);
-record OrderInput(string Name, string NoodleId, List<string> ToppingIds, string? Note, int? Total);
-record OrderUpdate(string Name, string NoodleId, List<string> ToppingIds, string? Note, bool? Paid, int? Total);
-record Order(string Id, string Name, string NoodleId, List<string> ToppingIds, string Note, bool Paid, int Total, string EditToken, DateTime CreatedAt);
+record OrderInput(string Name, string NoodleId, List<string> ToppingIds, string? Note, int? Total, bool LessNoodleMoreVegetables = false);
+record OrderUpdate(string Name, string NoodleId, List<string> ToppingIds, string? Note, bool? Paid, int? Total, bool? LessNoodleMoreVegetables = null);
+record Order(string Id, string Name, string NoodleId, List<string> ToppingIds, string Note, bool Paid, int Total, string EditToken, DateTime CreatedAt, bool LessNoodleMoreVegetables = false);
 record Session(string Id, string Name, DateTime CreatedAt, bool IsOpen, Menu MenuSnapshot, List<Order> Orders);
 
 static class PostgresConnectionString
@@ -149,9 +149,11 @@ sealed class DatabaseStore(NpgsqlDataSource dataSource)
                 paid integer NOT NULL DEFAULT 0,
                 total integer NOT NULL CHECK (total >= 30000 AND total % 5000 = 0),
                 edit_token text NOT NULL,
-                created_at text NOT NULL
+                created_at text NOT NULL,
+                less_noodle_more_vegetables integer NOT NULL DEFAULT 0
             )
             """);
+        await EnsureColumnAsync(connection, "bbf_orders", "less_noodle_more_vegetables", "integer NOT NULL DEFAULT 0");
         await EnsureObjectAsync(connection, "index", "bbf_orders_session_created", "CREATE INDEX bbf_orders_session_created ON bbf_orders (session_id, created_at)");
         await using var seed = new NpgsqlCommand("INSERT INTO bbf_current_menu (id, document) VALUES ('current', $1) ON CONFLICT (id) DO NOTHING", connection);
         seed.Parameters.AddWithValue(ToJson(initialMenu));
@@ -166,6 +168,16 @@ sealed class DatabaseStore(NpgsqlDataSource dataSource)
         if (await check.ExecuteScalarAsync() is not null) return;
         await using var create = new NpgsqlCommand(createSql, connection);
         await create.ExecuteNonQueryAsync();
+    }
+
+    static async Task EnsureColumnAsync(NpgsqlConnection connection, string table, string column, string definition)
+    {
+        await using var info = new NpgsqlCommand($"PRAGMA table_info({table})", connection);
+        await using (var reader = await info.ExecuteReaderAsync())
+            while (await reader.ReadAsync())
+                if (reader.GetString(1).Equals(column, StringComparison.OrdinalIgnoreCase)) return;
+        await using var alter = new NpgsqlCommand($"ALTER TABLE {table} ADD COLUMN {column} {definition}", connection);
+        await alter.ExecuteNonQueryAsync();
     }
 
     public async Task<bool> HealthCheckAsync()
@@ -270,10 +282,11 @@ sealed class DatabaseStore(NpgsqlDataSource dataSource)
         await using var transaction = await connection.BeginTransactionAsync();
         var session = await ReadSessionHeaderAsync(connection, sessionId, transaction);
         if (session is null || !session.IsOpen || !session.MenuSnapshot.Noodles.Any(item => item.Id == input.NoodleId) || input.ToppingIds.Except(session.MenuSnapshot.Toppings.Select(item => item.Id)).Any()) return null;
+        if (input.LessNoodleMoreVegetables && input.NoodleId is not ("bun-to" or "bun-nho")) return null;
         var toppingIds = input.ToppingIds.Distinct().ToList();
         var total = input.Total ?? CalculateTotal(session.MenuSnapshot, toppingIds);
         if (!ValidTotal(total)) return null;
-        var order = new Order(Guid.NewGuid().ToString("N"), input.Name.Trim(), input.NoodleId, toppingIds, input.Note?.Trim() ?? "", false, total, Convert.ToHexString(RandomNumberGenerator.GetBytes(24)), DateTime.UtcNow);
+        var order = new Order(Guid.NewGuid().ToString("N"), input.Name.Trim(), input.NoodleId, toppingIds, input.Note?.Trim() ?? "", false, total, Convert.ToHexString(RandomNumberGenerator.GetBytes(24)), DateTime.UtcNow, input.LessNoodleMoreVegetables);
         await InsertOrderAsync(connection, transaction, sessionId, order);
         await transaction.CommitAsync();
         return new { order = order with { EditToken = "" }, editToken = order.EditToken };
@@ -304,16 +317,19 @@ sealed class DatabaseStore(NpgsqlDataSource dataSource)
         if (!admin && (!session.IsOpen || submitted.Length != expected.Length || !CryptographicOperations.FixedTimeEquals(expected, submitted))) return null;
         var toppings = input.ToppingIds.Distinct().ToList();
         if (!session.MenuSnapshot.Noodles.Any(item => item.Id == input.NoodleId) || toppings.Except(session.MenuSnapshot.Toppings.Select(item => item.Id)).Any()) return null;
+        var lessNoodleMoreVegetables = input.LessNoodleMoreVegetables ?? old.LessNoodleMoreVegetables;
+        if (lessNoodleMoreVegetables && input.NoodleId is not ("bun-to" or "bun-nho")) return null;
         var total = input.Total ?? CalculateTotal(session.MenuSnapshot, toppings);
         if (!ValidTotal(total)) return null;
-        var updated = old with { Name = input.Name.Trim(), NoodleId = input.NoodleId, ToppingIds = toppings, Note = input.Note?.Trim() ?? "", Paid = admin ? input.Paid ?? old.Paid : old.Paid, Total = total };
-        await using var command = new NpgsqlCommand("UPDATE bbf_orders SET name=$1, noodle_id=$2, topping_ids=$3, note=$4, paid=$5, total=$6 WHERE id=$7", connection, transaction);
+        var updated = old with { Name = input.Name.Trim(), NoodleId = input.NoodleId, ToppingIds = toppings, Note = input.Note?.Trim() ?? "", Paid = admin ? input.Paid ?? old.Paid : old.Paid, Total = total, LessNoodleMoreVegetables = lessNoodleMoreVegetables };
+        await using var command = new NpgsqlCommand("UPDATE bbf_orders SET name=$1, noodle_id=$2, topping_ids=$3, note=$4, paid=$5, total=$6, less_noodle_more_vegetables=$7 WHERE id=$8", connection, transaction);
         command.Parameters.AddWithValue(updated.Name);
         command.Parameters.AddWithValue(updated.NoodleId);
         command.Parameters.AddWithValue(ToJson(updated.ToppingIds));
         command.Parameters.AddWithValue(updated.Note);
         command.Parameters.AddWithValue(updated.Paid ? 1 : 0);
         command.Parameters.AddWithValue(updated.Total);
+        command.Parameters.AddWithValue(updated.LessNoodleMoreVegetables ? 1 : 0);
         command.Parameters.AddWithValue(id);
         await command.ExecuteNonQueryAsync();
         await transaction.CommitAsync();
@@ -341,10 +357,10 @@ sealed class DatabaseStore(NpgsqlDataSource dataSource)
         if (session is null) return null;
         var divider = "=".PadRight(34, '=');
         var rows = new List<string> { $"BUN BO FRIDAY - {Ascii(session.Name)}", divider };
-        foreach (var group in session.Orders.GroupBy(order => order.NoodleId))
+        foreach (var group in session.Orders.GroupBy(order => (order.NoodleId, order.LessNoodleMoreVegetables)))
         {
-            var noodle = session.MenuSnapshot.Noodles.FirstOrDefault(item => item.Id == group.Key);
-            if (noodle is not null) rows.Add($"{group.Count()} {Ascii(noodle.NameVi)}");
+            var noodle = session.MenuSnapshot.Noodles.FirstOrDefault(item => item.Id == group.Key.NoodleId);
+            if (noodle is not null) rows.Add($"{group.Count()} {Ascii(noodle.NameVi)}{(group.Key.LessNoodleMoreVegetables ? " it bun, nhieu rau" : "")}");
         }
 
         if (session.Orders.Count > 0) rows.Add("");
@@ -379,7 +395,7 @@ sealed class DatabaseStore(NpgsqlDataSource dataSource)
     static async Task<List<Order>> ReadOrdersAsync(NpgsqlConnection connection, string sessionId)
     {
         var orders = new List<Order>();
-        await using var command = new NpgsqlCommand("SELECT id, name, noodle_id, topping_ids, note, paid, total, edit_token, created_at FROM bbf_orders WHERE session_id=$1 ORDER BY created_at", connection);
+        await using var command = new NpgsqlCommand("SELECT id, name, noodle_id, topping_ids, note, paid, total, edit_token, created_at, less_noodle_more_vegetables FROM bbf_orders WHERE session_id=$1 ORDER BY created_at", connection);
         command.Parameters.AddWithValue(sessionId);
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync()) orders.Add(ReadOrder(reader));
@@ -388,18 +404,18 @@ sealed class DatabaseStore(NpgsqlDataSource dataSource)
 
     static async Task<Order?> ReadOrderAsync(NpgsqlConnection connection, string id, NpgsqlTransaction transaction, bool forUpdate = false)
     {
-        var sql = "SELECT id, name, noodle_id, topping_ids, note, paid, total, edit_token, created_at FROM bbf_orders WHERE id=$1";
+        var sql = "SELECT id, name, noodle_id, topping_ids, note, paid, total, edit_token, created_at, less_noodle_more_vegetables FROM bbf_orders WHERE id=$1";
         await using var command = new NpgsqlCommand(sql, connection, transaction);
         command.Parameters.AddWithValue(id);
         await using var reader = await command.ExecuteReaderAsync();
         return await reader.ReadAsync() ? ReadOrder(reader) : null;
     }
 
-    static Order ReadOrder(NpgsqlDataReader reader) => new(reader.GetString(0), reader.GetString(1), reader.GetString(2), FromJson<List<string>>(reader.GetString(3)), reader.GetString(4), Convert.ToInt64(reader.GetValue(5), CultureInfo.InvariantCulture) != 0, Convert.ToInt32(reader.GetValue(6), CultureInfo.InvariantCulture), reader.GetString(7), DateTime.Parse(reader.GetString(8), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+    static Order ReadOrder(NpgsqlDataReader reader) => new(reader.GetString(0), reader.GetString(1), reader.GetString(2), FromJson<List<string>>(reader.GetString(3)), reader.GetString(4), Convert.ToInt64(reader.GetValue(5), CultureInfo.InvariantCulture) != 0, Convert.ToInt32(reader.GetValue(6), CultureInfo.InvariantCulture), reader.GetString(7), DateTime.Parse(reader.GetString(8), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind), Convert.ToInt64(reader.GetValue(9), CultureInfo.InvariantCulture) != 0);
 
     static async Task InsertOrderAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string sessionId, Order order)
     {
-        await using var command = new NpgsqlCommand("INSERT INTO bbf_orders (id, session_id, name, noodle_id, topping_ids, note, paid, total, edit_token, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", connection, transaction);
+        await using var command = new NpgsqlCommand("INSERT INTO bbf_orders (id, session_id, name, noodle_id, topping_ids, note, paid, total, edit_token, created_at, less_noodle_more_vegetables) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)", connection, transaction);
         command.Parameters.AddWithValue(order.Id);
         command.Parameters.AddWithValue(sessionId);
         command.Parameters.AddWithValue(order.Name);
@@ -410,11 +426,12 @@ sealed class DatabaseStore(NpgsqlDataSource dataSource)
         command.Parameters.AddWithValue(order.Total);
         command.Parameters.AddWithValue(order.EditToken);
         command.Parameters.AddWithValue(order.CreatedAt.ToString("O", CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue(order.LessNoodleMoreVegetables ? 1 : 0);
         await command.ExecuteNonQueryAsync();
     }
 
-    static int CalculateTotal(Menu menu, List<string> toppingIds) => menu.NoodlePrice + menu.Toppings.Where(item => toppingIds.Contains(item.Id)).Sum(item => item.Price);
-    static bool ValidTotal(int total) => total >= 30000 && total % 5000 == 0;
+    static int CalculateTotal(Menu menu, List<string> toppingIds) => Math.Max(40000, menu.NoodlePrice + menu.Toppings.Where(item => toppingIds.Contains(item.Id)).Sum(item => item.Price));
+    static bool ValidTotal(int total) => total >= 40000 && total % 5000 == 0;
 
     static string Ascii(string value)
     {
