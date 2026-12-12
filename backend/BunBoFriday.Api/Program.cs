@@ -172,11 +172,11 @@ sealed class DatabaseStore(NpgsqlDataSource dataSource)
 
     static async Task EnsureColumnAsync(NpgsqlConnection connection, string table, string column, string definition)
     {
-        await using var info = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name=$1 AND column_name=$2)", connection);
+        await using var info = new NpgsqlCommand("SELECT sql FROM sqlite_master WHERE type='table' AND name=$1 LIMIT 1", connection);
         info.Parameters.AddWithValue(table);
-        info.Parameters.AddWithValue(column);
-        if (Convert.ToBoolean(await info.ExecuteScalarAsync(), CultureInfo.InvariantCulture)) return;
-        await using var alter = new NpgsqlCommand($"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {definition}", connection);
+        var schema = (string?)await info.ExecuteScalarAsync();
+        if (schema?.Contains(column, StringComparison.OrdinalIgnoreCase) == true) return;
+        await using var alter = new NpgsqlCommand($"ALTER TABLE {table} ADD COLUMN {column} {definition}", connection);
         await alter.ExecuteNonQueryAsync();
     }
 
